@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>유세 동선 운영전략 — 고양시덕양구 (국민의힘)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#0a0f1a;color:#e2e8f0}
+
+/* ── Layout ── */
+.header{background:linear-gradient(135deg,#1e293b,#0f172a);padding:18px 28px;border-bottom:1px solid #334155}
+.header h1{font-size:22px;font-weight:800;color:#f8fafc}
+.header .badge{display:inline-block;padding:2px 10px;border-radius:4px;font-size:11px;font-weight:600;background:#dc2626;color:#fff;margin-left:8px;vertical-align:middle}
+.header .sub{font-size:13px;color:#94a3b8;margin-top:4px}
+section{padding:24px 28px}
+section h2{font-size:18px;font-weight:700;color:#f8fafc;margin-bottom:16px;padding-bottom:8px;border-bottom:2px solid #1e293b}
+section h2 .sec-num{color:#3b82f6;margin-right:6px}
+
+/* ── Stats Row ── */
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:20px}
+.stat{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;text-align:center}
+.stat .v{font-size:22px;font-weight:800;color:#60a5fa}
+.stat .l{font-size:11px;color:#94a3b8;margin-top:2px}
+
+/* ── Tables ── */
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{text-align:left;padding:10px 12px;background:#111827;color:#94a3b8;font-weight:500;border-bottom:2px solid #334155;position:sticky;top:0;z-index:1}
+tbody td{padding:9px 12px;border-bottom:1px solid #1e293b;color:#cbd5e1;vertical-align:top}
+tbody tr:hover{background:rgba(37,99,235,.06)}
+tfoot td{padding:10px 12px;background:#111827;font-weight:700;color:#e2e8f0;border-top:2px solid #334155}
+.bar-bg{height:6px;background:#334155;border-radius:3px;margin-top:3px}
+.bar-fill{height:6px;border-radius:3px}
+.dist-badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.cls-badge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600}
+
+/* ── Map Section ── */
+.map-section{background:#111827;padding:0}
+#map{width:100%;height:55vh;min-height:380px}
+
+.map-controls{
+  background:#111827;padding:12px 28px;border-bottom:1px solid #1e293b;
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.map-controls label{font-size:13px;color:#94a3b8}
+.ctrl-btn{
+  padding:6px 14px;border-radius:6px;border:1px solid #334155;background:#1e293b;
+  color:#94a3b8;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;
+}
+.ctrl-btn:hover{border-color:#475569;color:#e2e8f0}
+.ctrl-btn.active{background:#2563eb;border-color:#3b82f6;color:#fff}
+.ctrl-sep{width:1px;height:24px;background:#334155;margin:0 4px}
+
+.slot-btns{display:flex;gap:4px;flex-wrap:wrap}
+.slot-btn{
+  padding:5px 10px;border-radius:6px;border:1px solid #334155;background:#1e293b;
+  color:#94a3b8;font-size:11px;cursor:pointer;transition:all .15s;
+}
+.slot-btn:hover{border-color:#475569}
+.slot-btn.active{border-color:#60a5fa;background:#1e3a5f;color:#93c5fd}
+.slot-btn.visited{border-color:#22c55e55}
+
+.play-btns{display:flex;gap:4px;margin-left:auto}
+.play-btn{
+  width:32px;height:32px;border-radius:6px;border:1px solid #334155;background:#1e293b;
+  color:#e2e8f0;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+.play-btn:hover{background:#334155}
+.play-btn.playing{background:#2563eb;border-color:#3b82f6}
+
+.map-info{background:#111827;padding:12px 28px;display:grid;grid-template-columns:1fr 1fr;gap:16px;border-bottom:1px solid #1e293b}
+@media(max-width:768px){.map-info{grid-template-columns:1fr}}
+.map-card{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:14px}
+.map-card h3{font-size:14px;font-weight:700;margin-bottom:8px}
+.irow{display:flex;justify-content:space-between;padding:3px 0;font-size:12px}
+.irow .il{color:#94a3b8}
+.irow .iv{color:#e2e8f0;font-weight:600}
+.irow .iv.hl{color:#f59e0b}
+.sched-list{list-style:none}
+.sched-item{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:12px;color:#94a3b8;border-bottom:1px solid #1e293b22}
+.sched-item.cur{color:#60a5fa;font-weight:600}
+.sched-item .st{width:80px;flex-shrink:0;font-variant-numeric:tabular-nums}
+.sdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* ── Day Detail Tabs ── */
+.day-tabs{display:flex;gap:3px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+.day-tab{
+  padding:6px 14px;border-radius:6px 6px 0 0;border:1px solid #334155;border-bottom:none;
+  background:#111827;color:#94a3b8;font-size:12px;font-weight:600;cursor:pointer;
+  white-space:nowrap;flex-shrink:0;transition:all .15s;
+}
+.day-tab:hover{color:#e2e8f0;background:#1e293b}
+.day-tab.active{background:#1e293b;color:#60a5fa;border-color:#60a5fa}
+
+.day-panel{background:#1e293b;border:1px solid #334155;border-radius:0 8px 8px 8px;padding:16px;display:none}
+.day-panel.active{display:block}
+.dh{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.dh .db{font-size:20px;font-weight:800;color:#60a5fa}
+.dh .pt{padding:3px 10px;border-radius:4px;font-size:11px;font-weight:600;color:#fff}
+.dh .dm{font-size:12px;color:#94a3b8}
+
+.route-table td{cursor:pointer}
+.route-table tr.active-row{background:rgba(37,99,235,.12) !important;border-left:3px solid #60a5fa}
+.move-row td{padding:3px 12px !important;background:#0f172a;font-size:11px;color:#475569;border-bottom:1px solid #111827}
+.move-arrow{color:#3b82f6;font-weight:700}
+
+/* ── Leaflet overrides ── */
+.loc-marker{
+  background:rgba(15,23,42,.92);border:2px solid #475569;border-radius:8px;
+  padding:4px 8px;font-size:11px;font-weight:600;color:#e2e8f0;
+  white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.4);
+}
+.loc-marker.active-marker{border-color:#60a5fa;background:rgba(37,99,235,.25);color:#93c5fd;animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(96,165,250,.4)}50%{box-shadow:0 0 0 10px rgba(96,165,250,0)}}
+.candidate-icon{
+  width:36px;height:36px;border-radius:50%;background:#dc2626;border:3px solid #fff;
+  display:flex;align-items:center;justify-content:center;font-size:16px;
+  box-shadow:0 2px 12px rgba(220,38,38,.5);animation:bounce 1s infinite;
+}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.popup-detail h4{font-size:14px;color:#1e293b;margin-bottom:4px}
+.popup-detail p{font-size:12px;color:#475569;margin:2px 0}
+.popup-detail .tag{display:inline-block;padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;background:#dbeafe;color:#2563eb}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ 1. 헤더 ═══════════ -->
+<div class="header">
+  <h1>유세 동선 운영전략 <span class="badge">국민의힘</span></h1>
+  <div class="sub">고양시덕양구 · 2026 지방선거 · 2022 데이터 기반 전략 시뮬레이션</div>
+</div>
+
+<!-- ═══════════ 2. 총괄 요약 ═══════════ -->
+<section>
+  <h2><span class="sec-num">01</span>총괄 요약</h2>
+  <div class="stats">
+    <div class="stat"><div class="v">461,775</div><div class="l">총 선거인수</div></div>
+    <div class="stat"><div class="v">52.2%</div><div class="l">투표율 (2022)</div></div>
+    <div class="stat"><div class="v">46.6%</div><div class="l">국민의힘 지지율</div></div>
+    <div class="stat"><div class="v">6</div><div class="l">선거구 (전부 경합)</div></div>
+    <div class="stat"><div class="v">13일</div><div class="l">유세기간 5/21~6/2</div></div>
+    <div class="stat"><div class="v">208h</div><div class="l">총 유세시간</div></div>
+    <div class="stat"><div class="v">~18,200</div><div class="l">13일 예상 접촉</div></div>
+  </div>
+</section>
+
+<!-- ═══════════ 3. 선거구별 분석표 ═══════════ -->
+<section>
+  <h2><span class="sec-num">02</span>선거구별 분석</h2>
+  <table id="overview-table">
+    <thead>
+      <tr>
+        <th>선거구</th>
+        <th>지역</th>
+        <th>선거인</th>
+        <th>투표율</th>
+        <th>국민의힘 득표율</th>
+        <th>분류</th>
+        <th>우선순위</th>
+        <th>배분시간</th>
+        <th>전략</th>
+      </tr>
+    </thead>
+    <tbody id="overview-tbody"></tbody>
+    <tfoot>
+      <tr>
+        <td colspan="2">합계</td>
+        <td>461,775</td>
+        <td>52.2%</td>
+        <td>46.6%</td>
+        <td></td>
+        <td></td>
+        <td>104h</td>
+        <td></td>
+      </tr>
+    </tfoot>
+  </table>
+</section>
+
+<!-- ═══════════ 4. 13일 총괄 동선표 ═══════════ -->
+<section>
+  <h2><span class="sec-num">03</span>13일 동선 총괄표</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>일자</th>
+        <th>날짜</th>
+        <th>Phase</th>
+        <th>07-09 출근길</th>
+        <th>09-11 시장</th>
+        <th>14-16 아파트</th>
+        <th>17-19 퇴근길</th>
+        <th>19-21 상업</th>
+        <th>21-23 차량</th>
+      </tr>
+    </thead>
+    <tbody id="master-tbody"></tbody>
+  </table>
+</section>
+
+<!-- ═══════════ 5. 인터랙티브 지도 ═══════════ -->
+<section style="padding-bottom:0">
+  <h2><span class="sec-num">04</span>지도 — 시간대별 동선 시뮬레이션</h2>
+</section>
+
+<div class="map-controls" id="map-controls"></div>
+<div id="map"></div>
+<div class="map-info">
+  <div class="map-card" id="map-cur-info"></div>
+  <div class="map-card" id="map-day-sched"></div>
+</div>
+
+<!-- ═══════════ 6. 일자별 상세 탭 ═══════════ -->
+<section>
+  <h2><span class="sec-num">05</span>일자별 시간대별 상세 동선표</h2>
+  <div class="day-tabs" id="detail-tabs"></div>
+  <div id="detail-panels"></div>
+</section>
+
+<div style="text-align:center;padding:20px;font-size:11px;color:#475569">
+  PoliticianFinder AI 유세 동선 전략 · 선관위 공공데이터 기반 · 학술 논문 20편 근거
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════════
+const DISTRICTS = {
+  d1:{name:"제1선거구",area:"화정·행신동",voters:64870,turnout:51.8,support:48.3,priority:71.4,hours:16.5,candidate:"정형배",color:"#f59e0b"},
+  d2:{name:"제2선거구",area:"능곡·행주동",voters:76520,turnout:46.5,support:51.3,priority:71.2,hours:16.5,candidate:"이인애",color:"#22c55e",isWin:true},
+  d3:{name:"제3선거구",area:"원당·성사동",voters:60246,turnout:56.1,support:48.4,priority:73.8,hours:17.1,candidate:"우영택",color:"#f59e0b"},
+  d4:{name:"제4선거구",area:"삼송·원흥동",voters:96535,turnout:52.9,support:46.9,priority:79.2,hours:18.3,candidate:"강주내",color:"#ef4444"},
+  d5:{name:"제5선거구",area:"대덕·고양동",voters:104750,turnout:53.9,support:47.6,priority:83.6,hours:19.3,candidate:"나진택",color:"#f59e0b"},
+  d6:{name:"제6선거구",area:"주교·도내동",voters:58854,turnout:51.8,support:51.2,priority:70.5,hours:16.3,candidate:"곽미숙",color:"#22c55e",isWin:true},
+};
+
+const POI = {
+  d1:{morning:{name:"화정역 사거리",lat:37.6338,lng:126.8718,desc:"3호선 화정역 1번 출구"},market:{name:"화정시장",lat:37.6320,lng:126.8690,desc:"화정동 전통시장"},apt:{name:"행신휴먼시아",lat:37.6275,lng:126.8550,desc:"행신동 1,800세대"},evening:{name:"행신역 광장",lat:37.6125,lng:126.8320,desc:"경의중앙선 행신역"},commerce:{name:"화정 로데오거리",lat:37.6345,lng:126.8740,desc:"화정동 상업 중심"},night:{name:"행신동 주택가",lat:37.6230,lng:126.8480,desc:"행신2동 주거지역"}},
+  d2:{morning:{name:"능곡역 교차로",lat:37.6148,lng:126.8358,desc:"경의선 능곡역 앞"},market:{name:"능곡시장",lat:37.6160,lng:126.8340,desc:"능곡동 전통시장"},apt:{name:"행주산성마을",lat:37.6050,lng:126.8250,desc:"행주동 2,100세대"},evening:{name:"강매동 사거리",lat:37.6100,lng:126.8420,desc:"능곡~강매 교차로"},commerce:{name:"능곡역 상가",lat:37.6155,lng:126.8370,desc:"능곡역 주변 상업지구"},night:{name:"행주내동 주택가",lat:37.6070,lng:126.8300,desc:"행주내동 주거지역"}},
+  d3:{morning:{name:"원당역 사거리",lat:37.6532,lng:126.8648,desc:"3호선 원당역 앞"},market:{name:"원당시장",lat:37.6545,lng:126.8620,desc:"원당동 전통시장"},apt:{name:"원당마을아파트",lat:37.6560,lng:126.8600,desc:"원당동 주거단지"},evening:{name:"성사사거리",lat:37.6600,lng:126.8680,desc:"성사동 대로변"},commerce:{name:"원당역 먹자골목",lat:37.6540,lng:126.8660,desc:"원당역 주변"},night:{name:"성사동 주택가",lat:37.6610,lng:126.8650,desc:"성사2동 주거지역"}},
+  d4:{morning:{name:"삼송역 광장",lat:37.6483,lng:126.8953,desc:"3호선 삼송역 출근"},market:{name:"삼송테크노밸리",lat:37.6500,lng:126.8980,desc:"삼송지구 상업"},apt:{name:"삼송힐스테이트",lat:37.6520,lng:126.9000,desc:"삼송 3,200세대"},evening:{name:"원흥역 앞",lat:37.6560,lng:126.9050,desc:"3호선 원흥역 퇴근길"},commerce:{name:"삼송역 앞 상가",lat:37.6470,lng:126.8930,desc:"삼송 유동인구 집중"},night:{name:"지축동 주택가",lat:37.6430,lng:126.9130,desc:"지축동 주거지역"}},
+  d5:{morning:{name:"덕양구청 앞 교차로",lat:37.6380,lng:126.8750,desc:"덕양구청 방면 출근"},market:{name:"고양종합시장",lat:37.6700,lng:126.8850,desc:"고양동 전통시장"},apt:{name:"관산동 단지",lat:37.6650,lng:126.8800,desc:"관산동 1,500세대"},evening:{name:"고양시청 앞 대로",lat:37.6580,lng:126.8320,desc:"덕양구 중심 대로"},commerce:{name:"벽제 상업지구",lat:37.6850,lng:126.8950,desc:"벽제동 상가밀집"},night:{name:"대덕동 주택가",lat:37.6780,lng:126.8880,desc:"대덕동 주거지역"}},
+  d6:{morning:{name:"주교동 교차로",lat:37.6450,lng:126.8330,desc:"주교동 출근길"},market:{name:"도내동시장",lat:37.6420,lng:126.8310,desc:"도내동 재래시장"},apt:{name:"주교 현대아파트",lat:37.6470,lng:126.8360,desc:"주교동 주거단지"},evening:{name:"주교사거리",lat:37.6460,lng:126.8345,desc:"주교동 대로변"},commerce:{name:"주교동 상가",lat:37.6440,lng:126.8320,desc:"주교동 음식점가"},night:{name:"도내동 주택가",lat:37.6400,lng:126.8290,desc:"도내동 주거지역"}},
+};
+
+const SLOTS = [
+  {key:"morning",time:"07:00-09:00",label:"출근길 인사",icon:"🌅",color:"#f59e0b",contact:300},
+  {key:"market",time:"09:30-11:30",label:"전통시장 방문",icon:"🏪",color:"#22c55e",contact:150},
+  {key:"apt",time:"14:00-16:30",label:"아파트 방문",icon:"🏠",color:"#3b82f6",contact:200},
+  {key:"evening",time:"17:00-19:00",label:"퇴근길 유세",icon:"🌆",color:"#a855f7",contact:400},
+  {key:"commerce",time:"19:30-21:00",label:"상업지역 유세",icon:"🏬",color:"#ec4899",contact:250},
+  {key:"night",time:"21:00-23:00",label:"주거지역 차량",icon:"🚗",color:"#64748b",contact:100},
+];
+
+const SCHEDULE = [
+  {day:1,phase:"기반 다지기",pc:"#22c55e",s:{morning:"d5",market:"d5",apt:"d5",evening:"d2",commerce:"d2",night:"d6"}},
+  {day:2,phase:"기반 다지기",pc:"#22c55e",s:{morning:"d2",market:"d6",apt:"d6",evening:"d5",commerce:"d5",night:"d5"}},
+  {day:3,phase:"기반 다지기",pc:"#22c55e",s:{morning:"d6",market:"d2",apt:"d2",evening:"d6",commerce:"d6",night:"d2"}},
+  {day:4,phase:"경합 공략",pc:"#f59e0b",s:{morning:"d4",market:"d4",apt:"d5",evening:"d5",commerce:"d4",night:"d5"}},
+  {day:5,phase:"경합 공략",pc:"#f59e0b",s:{morning:"d3",market:"d3",apt:"d1",evening:"d1",commerce:"d3",night:"d1"}},
+  {day:6,phase:"경합 공략",pc:"#f59e0b",s:{morning:"d5",market:"d4",apt:"d4",evening:"d3",commerce:"d5",night:"d3"}},
+  {day:7,phase:"경합 공략",pc:"#f59e0b",s:{morning:"d1",market:"d1",apt:"d3",evening:"d4",commerce:"d1",night:"d4"}},
+  {day:8,phase:"경합 공략",pc:"#f59e0b",s:{morning:"d4",market:"d5",apt:"d5",evening:"d1",commerce:"d4",night:"d1"}},
+  {day:9,phase:"경합 공략",pc:"#f59e0b",s:{morning:"d3",market:"d3",apt:"d4",evening:"d5",commerce:"d3",night:"d5"}},
+  {day:10,phase:"전역 마무리",pc:"#8b5cf6",s:{morning:"d5",market:"d4",apt:"d3",evening:"d1",commerce:"d2",night:"d6"}},
+  {day:11,phase:"전역 마무리",pc:"#8b5cf6",s:{morning:"d1",market:"d2",apt:"d6",evening:"d3",commerce:"d4",night:"d5"}},
+  {day:12,phase:"전역 마무리",pc:"#8b5cf6",s:{morning:"d3",market:"d5",apt:"d1",evening:"d6",commerce:"d2",night:"d4"}},
+  {day:13,phase:"D-Day 총력전",pc:"#ef4444",s:{morning:"d4",market:"d5",apt:"d4",evening:"d5",commerce:"d3",night:"d4"}},
+];
+
+function dayDate(d){const s=new Date(2026,4,21);s.setDate(s.getDate()+d-1);return`${s.getMonth()+1}/${s.getDate()}(${'일월화수목금토'[s.getDay()]})`;}
+function getColor(s){return s>=50?'#22c55e':s>=47?'#f59e0b':'#ef4444';}
+
+// ═══════════ SECTION 2: 선거구별 분석표 ═══════════
+(function(){
+  const tb=document.getElementById('overview-tbody');
+  const sorted=Object.entries(DISTRICTS).sort((a,b)=>b[1].priority-a[1].priority);
+  tb.innerHTML=sorted.map(([k,d])=>{
+    const c=getColor(d.support);
+    const w=d.isWin?'<span style="color:#22c55e;font-size:10px;margin-left:4px">승</span>':'';
+    const cls=d.support>=50?'우세':d.support>=47?'접전':'열세';
+    return`<tr>
+      <td><b>${d.name}</b>${w}</td>
+      <td>${d.area}</td>
+      <td>${d.voters.toLocaleString()}</td>
+      <td>${d.turnout}%</td>
+      <td><div>${d.support}%</div><div class="bar-bg"><div class="bar-fill" style="width:${d.support}%;background:${c}"></div></div></td>
+      <td><span class="cls-badge" style="background:${c}22;color:${c}">${cls}</span></td>
+      <td><b>${d.priority}</b></td>
+      <td>${d.hours}h</td>
+      <td>집중 공략${d.isWin?' (우세 유지)':''}</td>
+    </tr>`;
+  }).join('');
+})();
+
+// ═══════════ SECTION 3: 13일 총괄표 ═══════════
+(function(){
+  const tb=document.getElementById('master-tbody');
+  tb.innerHTML=SCHEDULE.map(sc=>{
+    const cells=SLOTS.map(sl=>{
+      const dk=sc.s[sl.key];const d=DISTRICTS[dk];
+      return`<td><span class="dist-badge" style="background:${d.color}22;color:${d.color};border:1px solid ${d.color}33">${d.name.replace('선거구','')}</span><br><span style="font-size:10px;color:#64748b">${POI[dk][sl.key].name}</span></td>`;
+    }).join('');
+    return`<tr style="cursor:pointer" onclick="goMap(${sc.day})">
+      <td><b style="color:${sc.pc}">Day ${sc.day}</b></td>
+      <td style="font-size:12px;color:#94a3b8">${dayDate(sc.day)}</td>
+      <td><span class="cls-badge" style="background:${sc.pc}22;color:${sc.pc}">${sc.phase}</span></td>
+      ${cells}
+    </tr>`;
+  }).join('');
+})();
+
+// ═══════════ SECTION 4: 인터랙티브 지도 ═══════════
+const map=L.map('map',{zoomControl:true}).setView([37.645,126.868],13);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'&copy; OSM &copy; CARTO',maxZoom:18}).addTo(map);
+const poiL=L.layerGroup().addTo(map),routeL=L.layerGroup().addTo(map),candL=L.layerGroup().addTo(map),distL=L.layerGroup().addTo(map);
+let curDay=1,curSlot=0,playTimer=null;
+
+// 선거구 영역
+Object.entries(POI).forEach(([k,pois])=>{
+  const pts=Object.values(pois);
+  const cLat=pts.reduce((a,p)=>a+p.lat,0)/pts.length;
+  const cLng=pts.reduce((a,p)=>a+p.lng,0)/pts.length;
+  const d=DISTRICTS[k];
+  L.circle([cLat,cLng],{radius:600,fillColor:d.color,color:d.color,weight:1,fillOpacity:.05,opacity:.25,interactive:false}).addTo(distL);
+  L.marker([cLat+.004,cLng],{icon:L.divIcon({className:'',html:`<div style="color:${d.color};font-size:11px;font-weight:700;text-align:center;text-shadow:0 1px 4px #000">${d.name}<br><span style="font-size:10px;color:#94a3b8">${d.area}</span></div>`,iconSize:[100,30],iconAnchor:[50,15]}),interactive:false}).addTo(distL);
+});
+
+function renderMap(day,si){
+  curDay=day;curSlot=si;
+  const sc=SCHEDULE[day-1];
+  poiL.clearLayers();routeL.clearLayers();candL.clearLayers();
+  const pts=SLOTS.map((sl,i)=>{const dk=sc.s[sl.key];const loc=POI[dk][sl.key];return{lat:loc.lat,lng:loc.lng,sl,dk,loc,i};});
+
+  // routes
+  for(let i=0;i<pts.length-1;i++){
+    const f=pts[i],t=pts[i+1],vis=i<si,cur=i===si;
+    L.polyline([[f.lat,f.lng],[t.lat,t.lng]],{color:vis?'#60a5fa':cur?'#f59e0b':'#334155',weight:vis?3:2,opacity:vis?.8:cur?.7:.2,dashArray:vis?null:'6,8'}).addTo(routeL);
+    if(vis||cur){const m=[(f.lat+t.lat)/2,(f.lng+t.lng)/2];L.marker(m,{icon:L.divIcon({className:'',html:`<div style="width:16px;height:16px;border-radius:50%;background:${vis?'#2563eb':'#f59e0b'};color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center">${i+1}</div>`,iconSize:[16,16],iconAnchor:[8,8]}),interactive:false}).addTo(routeL);}
+  }
+
+  // POI markers
+  pts.forEach((p,i)=>{
+    const isA=i===si,isV=i<si,d=DISTRICTS[p.dk];
+    const mk=L.marker([p.lat,p.lng],{icon:L.divIcon({className:`loc-marker${isA?' active-marker':''}`,html:`${p.sl.icon} ${p.loc.name}`,iconSize:null,iconAnchor:[0,0]}),opacity:isA?1:isV?.7:.3}).addTo(poiL);
+    mk.bindPopup(`<div class="popup-detail"><h4>${p.sl.icon} ${p.loc.name}</h4><p>${p.loc.desc}</p><p><span class="tag">${d.name} ${d.area}</span></p><hr style="margin:6px 0;border-color:#e5e7eb"><p><b>${p.sl.time}</b> · ${p.sl.label}</p><p>예상 접촉: ~${p.sl.contact}명</p><p>지지율: <b style="color:${d.color}">${d.support}%</b></p></div>`,{maxWidth:260});
+    if(isA)mk.openPopup();
+  });
+
+  // candidate
+  const c=pts[si];
+  L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:`<div class="candidate-icon">🎤</div>`,iconSize:[36,36],iconAnchor:[18,36]}),zIndexOffset:1000}).addTo(candL);
+  map.flyTo([c.lat,c.lng],14,{duration:.6});
+
+  // update controls
+  document.querySelectorAll('.ctrl-btn[data-day]').forEach(b=>b.classList.toggle('active',+b.dataset.day===day));
+  document.querySelectorAll('.slot-btn').forEach((b,i)=>{b.classList.remove('active','visited');if(i===si)b.classList.add('active');else if(i<si)b.classList.add('visited');});
+
+  // info cards
+  const sl=SLOTS[si],dk=sc.s[sl.key],loc=POI[dk][sl.key],dist=DISTRICTS[dk];
+  const sofar=SLOTS.slice(0,si+1).reduce((a,s)=>a+s.contact,0);
+  document.getElementById('map-cur-info').innerHTML=`<h3 style="color:#60a5fa">${sl.icon} 현재 유세 위치</h3>
+    <div class="irow"><span class="il">일자</span><span class="iv">Day ${day} · ${sc.phase}</span></div>
+    <div class="irow"><span class="il">시간대</span><span class="iv">${sl.time}</span></div>
+    <div class="irow"><span class="il">유형</span><span class="iv">${sl.label}</span></div>
+    <div class="irow"><span class="il">장소</span><span class="iv">${loc.name}</span></div>
+    <div class="irow"><span class="il">상세</span><span class="iv">${loc.desc}</span></div>
+    <div class="irow"><span class="il">선거구</span><span class="iv" style="color:${dist.color}">${dist.name} (${dist.area})</span></div>
+    <div class="irow"><span class="il">지지율</span><span class="iv hl">${dist.support}%</span></div>
+    <div class="irow"><span class="il">이 시간대 접촉</span><span class="iv">~${sl.contact}명</span></div>
+    <div class="irow"><span class="il">오늘 누적</span><span class="iv">~${sofar}명</span></div>`;
+
+  document.getElementById('map-day-sched').innerHTML=`<h3 style="color:#a78bfa">Day ${day} 일정 · ${sc.phase}</h3>
+    <ul class="sched-list">${SLOTS.map((s,i)=>{const dkk=sc.s[s.key],locc=POI[dkk][s.key],dd=DISTRICTS[dkk];return`<li class="sched-item${i===si?' cur':''}"><span class="sdot" style="background:${i===si?'#60a5fa':i<si?'#22c55e':'#334155'}"></span><span class="st">${s.time}</span>${s.icon} ${locc.name}<span style="margin-left:auto;font-size:11px;color:${dd.color}">${dd.name}</span></li>`;}).join('')}</ul>
+    <div style="margin-top:8px;font-size:12px;color:#64748b">일일 접촉 ~1,400명</div>`;
+}
+
+// controls
+(function(){
+  const el=document.getElementById('map-controls');
+  let h='<label>일자:</label>';
+  SCHEDULE.forEach(sc=>{h+=`<button class="ctrl-btn${sc.day===1?' active':''}" data-day="${sc.day}" onclick="goMap(${sc.day})"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${sc.pc};margin-right:3px"></span>${sc.day}</button>`;});
+  h+='<div class="ctrl-sep"></div><label>시간:</label><div class="slot-btns">';
+  SLOTS.forEach((sl,i)=>{h+=`<button class="slot-btn${i===0?' active':''}" onclick="selSlot(${i})">${sl.icon} ${sl.time.split('-')[0]}</button>`;});
+  h+='</div><div class="play-btns"><button class="play-btn" onclick="prevSlot()">◀</button><button class="play-btn" id="btn-play" onclick="togglePlay()">▶</button><button class="play-btn" onclick="nextSlot()">▶</button></div>';
+  el.innerHTML=h;
+})();
+
+function goMap(d){stopPlay();renderMap(d,0);document.querySelector(`[data-dtab="${d}"]`)?.click();}
+function selSlot(i){stopPlay();renderMap(curDay,i);}
+function nextSlot(){let n=curSlot+1,d=curDay;if(n>=SLOTS.length){n=0;d=d<13?d+1:1;}renderMap(d,n);}
+function prevSlot(){stopPlay();let n=curSlot-1,d=curDay;if(n<0){n=SLOTS.length-1;d=d>1?d-1:13;}renderMap(d,n);}
+function togglePlay(){if(playTimer){stopPlay();}else{document.getElementById('btn-play').classList.add('playing');document.getElementById('btn-play').innerHTML='⏸';playTimer=setInterval(nextSlot,2500);}}
+function stopPlay(){if(playTimer){clearInterval(playTimer);playTimer=null;document.getElementById('btn-play').classList.remove('playing');document.getElementById('btn-play').innerHTML='▶';}}
+
+// ═══════════ SECTION 5: 일자별 상세 탭 ═══════════
+(function(){
+  const tabsEl=document.getElementById('detail-tabs');
+  const panelsEl=document.getElementById('detail-panels');
+
+  tabsEl.innerHTML=SCHEDULE.map(sc=>`<button class="day-tab${sc.day===1?' active':''}" data-dtab="${sc.day}" onclick="switchTab(${sc.day})"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${sc.pc};margin-right:3px"></span>Day ${sc.day}</button>`).join('');
+
+  panelsEl.innerHTML=SCHEDULE.map(sc=>{
+    let rows='';
+    SLOTS.forEach((sl,i)=>{
+      const dk=sc.s[sl.key],loc=POI[dk][sl.key],d=DISTRICTS[dk];
+      rows+=`<tr onclick="goMapSlot(${sc.day},${i})" title="지도에서 보기">
+        <td style="font-weight:700;color:${sl.color}">${i+1}</td>
+        <td style="font-variant-numeric:tabular-nums;font-weight:600;color:#94a3b8;white-space:nowrap">${sl.time}</td>
+        <td>${sl.icon} ${sl.label}</td>
+        <td><span class="dist-badge" style="background:${d.color}22;color:${d.color};border:1px solid ${d.color}33">${d.name}</span></td>
+        <td style="font-weight:600">${loc.name}</td>
+        <td style="font-size:11px;color:#64748b">${loc.desc}</td>
+        <td style="text-align:right;font-weight:600;color:#60a5fa">~${sl.contact}명</td>
+      </tr>`;
+      if(i<SLOTS.length-1){
+        const ndk=sc.s[SLOTS[i+1].key],nloc=POI[ndk][SLOTS[i+1].key],nd=DISTRICTS[ndk];
+        const same=dk===ndk,mt=same?'10분':'15~20분';
+        rows+=`<tr class="move-row"><td></td><td colspan="2" style="text-align:center"><span class="move-arrow">↓</span> 이동 (${mt})</td><td colspan="4">${same?d.area+' 내 이동':d.area+' → '+nd.area} · ${loc.name} → ${nloc.name}</td></tr>`;
+      }
+    });
+
+    return`<div class="day-panel${sc.day===1?' active':''}" data-dpanel="${sc.day}">
+      <div class="dh"><div class="db">Day ${sc.day}</div><span class="pt" style="background:${sc.pc}">${sc.phase}</span><span class="dm">${dayDate(sc.day)} · 07:00~23:00 (16h)</span></div>
+      <table class="route-table"><thead><tr><th style="width:35px">#</th><th style="width:95px">시간</th><th style="width:130px">유형</th><th style="width:100px">선거구</th><th>장소</th><th>상세</th><th style="width:70px;text-align:right">접촉</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td colspan="6">일일 합계</td><td style="text-align:right">~1,400명</td></tr></tfoot></table>
+    </div>`;
+  }).join('');
+})();
+
+function switchTab(d){
+  document.querySelectorAll('.day-tab').forEach(t=>t.classList.toggle('active',+t.dataset.dtab===d));
+  document.querySelectorAll('.day-panel').forEach(p=>p.classList.toggle('active',+p.dataset.dpanel===d));
+}
+function goMapSlot(d,i){renderMap(d,i);window.scrollTo({top:document.getElementById('map').offsetTop-60,behavior:'smooth'});}
+
+// ═══════════ INIT ═══════════
+renderMap(1,0);
+</script>
+</body>
+</html>
